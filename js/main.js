@@ -43,7 +43,8 @@ const state = {
       output: 'Git Commit (#c4f9a12) chứa mã nguồn sạch được đẩy lên nhánh chính',
       commands: 'git status\ngit add .\ngit commit -m "feat(api): optimize response"\ngit push origin main',
       failureScenario: 'Xảy ra xung đột mã nguồn (Merge Conflict) khi nhiều người cùng sửa 1 file -> Dev cần pull code mới về và giải quyết xung đột thủ công trước khi push lại.',
-      jenkinsSnippet: '// Diễn ra ở máy Developer trước khi kích hoạt Jenkins\ngit push origin main'
+      jenkinsSnippet: '// Diễn ra ở máy Developer trước khi kích hoạt Jenkins\ngit push origin main',
+      voiceText: 'Trạm một: Bàn làm việc của lập trình viên. Tại đây, lập trình viên hoàn thành tính năng, kiểm thử cục bộ và tạo commit, sau đó đẩy mã nguồn lên Git server bằng lệnh git push.'
     },
     {
       id: 1,
@@ -70,7 +71,8 @@ const state = {
       output: 'Tín hiệu Webhook HTTP POST Request gửi tới endpoint Jenkins',
       commands: 'POST https://jenkins.company.com/github-webhook/\nContent-Type: application/json\nHeaders: X-GitHub-Event: push\nPayload: { "ref": "refs/heads/main", "after": "c4f9a12" }',
       failureScenario: 'Webhook bị lỗi mạng hoặc sai Secret Token -> Jenkins không nhận được thông báo tự động. Cần kiểm tra mục Settings -> Webhooks trên GitHub.',
-      jenkinsSnippet: 'triggers {\n    githubPush() // Lắng nghe sự kiện Webhook từ GitHub\n}'
+      jenkinsSnippet: 'triggers {\n    githubPush() // Lắng nghe sự kiện Webhook từ GitHub\n}',
+      voiceText: 'Trạm hai: Máy chủ Git. Khi tiếp nhận commit mới trên nhánh main, cơ chế Webhook tự động gửi tín hiệu thông báo sang Jenkins Master ngay lập tức mà không cần ai bấm nút thủ công.'
     },
     {
       id: 2,
@@ -97,7 +99,8 @@ const state = {
       output: 'Pipeline Instance đang chạy, phân bổ Executor và tài nguyên cho Worker',
       commands: 'java -jar jenkins.war\n# Jenkins Master tự động kích hoạt Agent:\ndocker run -d --name jenkins-agent-104 maven:3.8-openjdk-11',
       failureScenario: 'Hết tài nguyên Agent (CPU/RAM đầy) hoặc Docker Daemon gặp sự cố -> Job bị treo ở trạng thái Waiting for next available executor.',
-      jenkinsSnippet: 'pipeline {\n    agent { docker { image "maven:3.8.6-openjdk-11" } }\n    environment {\n        APP_NAME = "api-service"\n    }\n}'
+      jenkinsSnippet: 'pipeline {\n    agent { docker { image "maven:3.8.6-openjdk-11" } }\n    environment {\n        APP_NAME = "api-service"\n    }\n}',
+      voiceText: 'Trạm ba: Tổng tư lệnh Jenkins Master. Nhận webhook từ Git, Jenkins đọc file Jenkinsfile, khởi tạo phiên bản Build mới và cấp phát một máy trạm Agent cô lập để thực thi quy trình.'
     },
     {
       id: 3,
@@ -124,7 +127,8 @@ const state = {
       output: 'File nhị phân biên dịch thành công (target/api-gateway-1.0.jar)',
       commands: 'git checkout -f c4f9a12\nmvn clean compile -DskipTests=false\n# Hoặc Node.js:\nnpm ci && npm run build',
       failureScenario: 'Compilation Error: Lỗi cú pháp code, thiếu thư viện phụ thuộc hoặc xung đột phiên bản JDK/Node. Jenkins đánh dấu FAILURE và dừng quy trình.',
-      jenkinsSnippet: 'stage("Build & Compile") {\n    steps {\n        sh "mvn clean compile"\n    }\n}'
+      jenkinsSnippet: 'stage("Build & Compile") {\n    steps {\n        sh "mvn clean compile"\n    }\n}',
+      voiceText: 'Trạm bốn: Phòng biên dịch mã nguồn. Máy trạm kéo mã nguồn về, tải các thư viện phụ thuộc và biên dịch mã nguồn thành file nhị phân. Nếu có lỗi cú pháp, quy trình sẽ lập tức dừng lại.'
     },
     {
       id: 4,
@@ -151,7 +155,8 @@ const state = {
       output: 'Báo cáo kiểm thử chi tiết (Test Report: 142/142 Passed) và chứng nhận SonarQube Quality Gate',
       commands: 'mvn test\nsonar-scanner -Dsonar.projectKey=payment-api -Dsonar.host.url=http://sonar:9000',
       failureScenario: 'Test Failure (như trong kịch bản lỗi): Có test case bị gãy hoặc độ bao phủ < 80%. Jenkins lập tức bật còi báo động đỏ, dừng pipeline và gửi stacktrace về Developer!',
-      jenkinsSnippet: 'stage("Automated Test") {\n    steps {\n        sh "mvn test"\n        waitForQualityGate abortPipeline: true\n    }\n}'
+      jenkinsSnippet: 'stage("Automated Test") {\n    steps {\n        sh "mvn test"\n        waitForQualityGate abortPipeline: true\n    }\n}',
+      voiceText: 'Trạm năm: Phòng kiểm thử tự động. Hệ thống kích hoạt hàng loạt bài Unit Test, Integration Test và quét bảo mật mã nguồn qua SonarQube. Đảm bảo chất lượng nghiêm ngặt trước khi đóng gói.'
     },
     {
       id: 5,
@@ -178,7 +183,8 @@ const state = {
       output: 'Docker Image chính thức mang mã băm sha256 lưu trữ an toàn trên Registry',
       commands: 'docker build -t registry.company.com/app:v1.0.4 .\ndocker login -u $DOCKER_USER -p $DOCKER_PASS\ndocker push registry.company.com/app:v1.0.4',
       failureScenario: 'Hết dung lượng đĩa trên Agent hoặc sai tài khoản đăng nhập Registry (Unauthorized) -> Không thể đẩy image.',
-      jenkinsSnippet: 'stage("Docker Package") {\n    steps {\n        sh "docker build -t registry.company.com/app:${BUILD_NUMBER} ."\n        sh "docker push registry.company.com/app:${BUILD_NUMBER}"\n    }\n}'
+      jenkinsSnippet: 'stage("Docker Package") {\n    steps {\n        sh "docker build -t registry.company.com/app:${BUILD_NUMBER} ."\n        sh "docker push registry.company.com/app:${BUILD_NUMBER}"\n    }\n}',
+      voiceText: 'Trạm sáu: Kho chứa Docker Registry. Ứng dụng đã vượt qua bài kiểm tra sẽ được đóng gói thành Docker Image bất biến và đẩy lên kho lưu trữ an toàn với số hiệu phiên bản tương ứng.'
     },
     {
       id: 6,
@@ -205,7 +211,8 @@ const state = {
       output: 'Môi trường Staging hoạt động ổn định, vượt qua bài kiểm tra Smoke Test (Health: 200 OK)',
       commands: 'kubectl apply -f k8s/staging/deployment.yaml\nkubectl rollout status deployment/app-staging -n staging\ncurl -f http://staging.internal/actuator/health',
       failureScenario: 'CrashLoopBackOff do sai cấu hình biến môi trường kết nối database trên staging -> Smoke test báo timeout, pipeline dừng lại.',
-      jenkinsSnippet: 'stage("Deploy Staging") {\n    steps {\n        sh "kubectl apply -f k8s/staging/"\n        sh "curl -f http://staging.company.com/health"\n    }\n}'
+      jenkinsSnippet: 'stage("Deploy Staging") {\n    steps {\n        sh "kubectl apply -f k8s/staging/"\n        sh "curl -f http://staging.company.com/health"\n    }\n}',
+      voiceText: 'Trạm bảy: Môi trường tiền sản xuất Staging. Jenkins tự động triển khai phiên bản mới lên Staging để chạy kiểm thử chấp nhận và Smoke Test kiểm tra đường truyền thực tế.'
     },
     {
       id: 7,
@@ -233,7 +240,8 @@ const state = {
       output: 'Ứng dụng chạy trực tiếp phục vụ hàng chục nghìn lượt truy cập thực tế/giây',
       commands: 'kubectl set image deployment/app-prod app=registry.company.com/app:v1.0.4 -n production\nkubectl rollout status deployment/app-prod -n production\n# Nếu có sự cố, rollback trong 2 giây:\n# kubectl rollout undo deployment/app-prod -n production',
       failureScenario: 'Tỷ lệ lỗi tăng đột biến trên production -> Hệ thống giám sát kích hoạt lệnh rollback tự động chỉ trong 2 giây (kubectl rollout undo) để khôi phục phiên bản trước.',
-      jenkinsSnippet: 'stage("Deploy Production") {\n    steps {\n        sh "kubectl apply -f k8s/production/"\n    }\n    post {\n        success {\n            slackSend channel: "#devops", message: "🚀 Deploy Production Thành Công!"\n        }\n    }\n}'
+      jenkinsSnippet: 'stage("Deploy Production") {\n    steps {\n        sh "kubectl apply -f k8s/production/"\n    }\n    post {\n        success {\n            slackSend channel: "#devops", message: "🚀 Deploy Production Thành Công!"\n        }\n    }\n}',
+      voiceText: 'Trạm tám: Triển khai sản phẩm thực tế lên cụm Kubernetes Production. Hệ thống áp dụng chiến lược Rolling Update không gián đoạn, người dùng thật có thể truy cập tính năng mới ngay lập tức.'
     }
   ],
 };
@@ -319,6 +327,85 @@ class SoundController {
 }
 
 const sound = new SoundController();
+
+// Voice Narrator using Web Speech API (Giọng đọc tiếng Việt tự nhiên)
+class VoiceNarrator {
+  constructor() {
+    this.enabled = true;
+    this.synth = window.speechSynthesis;
+    this.voice = null;
+    this.isSpeaking = false;
+    this.initVoices();
+  }
+
+  initVoices() {
+    if (!this.synth) return;
+    const loadVoices = () => {
+      try {
+        const voices = this.synth.getVoices();
+        // Priority 1: Vietnamese Voice (vi-VN)
+        this.voice = voices.find(v => v.lang && (v.lang.toLowerCase().includes('vi') || v.lang.toLowerCase().includes('vn'))) || null;
+      } catch (e) {}
+    };
+    loadVoices();
+    if (this.synth.onvoiceschanged !== undefined) {
+      this.synth.onvoiceschanged = loadVoices;
+    }
+  }
+
+  speak(text) {
+    if (!this.enabled || !this.synth) return;
+    try {
+      this.stop();
+      const utterance = new SpeechSynthesisUtterance(text);
+      if (this.voice) {
+        utterance.voice = this.voice;
+      }
+      utterance.lang = 'vi-VN';
+      utterance.rate = 1.02; // Tốc độ đọc tự nhiên, rõ ràng
+      utterance.pitch = 1.0;
+
+      utterance.onstart = () => {
+        this.isSpeaking = true;
+        this.updateAudioIndicator(true);
+      };
+      utterance.onend = () => {
+        this.isSpeaking = false;
+        this.updateAudioIndicator(false);
+      };
+      utterance.onerror = () => {
+        this.isSpeaking = false;
+        this.updateAudioIndicator(false);
+      };
+
+      this.synth.speak(utterance);
+    } catch (e) {
+      console.warn('Speech error:', e);
+    }
+  }
+
+  stop() {
+    try {
+      if (this.synth && (this.synth.speaking || this.synth.pending)) {
+        this.synth.cancel();
+      }
+    } catch (e) {}
+    this.isSpeaking = false;
+    this.updateAudioIndicator(false);
+  }
+
+  updateAudioIndicator(speaking) {
+    const wave = document.getElementById('narration-wave');
+    if (wave) wave.style.display = speaking ? 'inline-flex' : 'none';
+
+    document.querySelectorAll('.btn-listen-voice').forEach(btn => {
+      if (speaking) btn.classList.add('speaking');
+      else btn.classList.remove('speaking');
+    });
+  }
+}
+
+const voice = new VoiceNarrator();
 
 // Procedural Texture Generators
 function createGridTexture() {
@@ -1209,7 +1296,7 @@ class CICDScene {
 
       if (root.userData && typeof root.userData.id === 'number') {
         const id = root.userData.id;
-        if (pipeline) pipeline.selectStation(id);
+        if (pipeline) pipeline.selectStation(id, true);
       }
     }
   }
@@ -1371,6 +1458,7 @@ class PipelineController {
     if (centerBanner) centerBanner.classList.add('hidden');
     this.log(`[PIPELINE START] Khởi chạy Build #${state.buildNumber} với kịch bản: ${state.scenario.toUpperCase()}`, 'stage');
     this.setStageStatus(state.currentStage, 'running');
+    this.selectStation(state.currentStage, true);
     this.updateUI();
     sound.playTransitSound();
   }
@@ -1378,6 +1466,7 @@ class PipelineController {
   pause() {
     state.isPaused = !state.isPaused;
     this.log(`[PIPELINE] Trạng thái: ${state.isPaused ? 'TẠM DỪNG' : 'TIẾP TỤC'}`, 'warn');
+    if (state.isPaused && voice) voice.stop();
     this.updateUI();
   }
 
@@ -1388,6 +1477,7 @@ class PipelineController {
     this.isTransitioning = false;
     this.transitProgress = 0;
     state.buildNumber++;
+    if (voice) voice.stop();
 
     const centerBanner = document.getElementById('center-start-banner');
     if (centerBanner) centerBanner.classList.remove('hidden');
@@ -1466,6 +1556,14 @@ class PipelineController {
         }
       }
 
+      if (voice && voice.enabled) {
+        if (state.isRebuilding) {
+          voice.speak("Chúc mừng! Vòng lặp sửa lỗi và rebuild đã thành công rực rỡ. Toàn bộ mã nguồn đã vượt qua kiểm thử và triển khai an toàn lên Production.");
+        } else {
+          voice.speak("Chúc mừng! Toàn bộ quy trình CI/CD với Jenkins đã hoàn tất thành công. Ứng dụng đã sẵn sàng phục vụ người dùng trên Production.");
+        }
+      }
+
       this.updateUI();
     }
   }
@@ -1505,6 +1603,10 @@ class PipelineController {
     this.log(`[SLACK ALERT] Gửi thông báo khẩn cấp tới Developer qua Webhook Slack kèm stacktrace!`, 'warn');
     sound.playFailSound();
 
+    if (voice && voice.enabled) {
+      voice.speak("Cảnh báo! Phát hiện lỗi kiểm thử tự động. Jenkins đã ngừng khẩn cấp pipeline, kích hoạt lệnh rollback và gửi thông báo về máy lập trình viên để sửa bug.");
+    }
+
     const narrationEl = document.getElementById('narration-text');
     if (narrationEl) {
       narrationEl.textContent = '🚨 PHÁT HIỆN LỖI KIỂM THỬ: Unit test bị hỏng! Jenkins lập tức dừng quy trình, phát còi cảnh báo và gửi báo cáo lỗi ngược về Developer để sửa bug.';
@@ -1542,6 +1644,10 @@ class PipelineController {
     const narrationEl = document.getElementById('narration-text');
     if (narrationEl) {
       narrationEl.textContent = '👨‍💻 DEVELOPER SỬA CODE: Lập trình viên nhận báo cáo lỗi từ Jenkins, sửa mã nguồn trong payment_service.py và chuẩn bị commit bản Hotfix...';
+    }
+
+    if (voice && voice.enabled) {
+      voice.speak("Lập trình viên nhận báo cáo lỗi từ Jenkins, đang sửa code và commit hotfix lên Git để tự động kích hoạt build lại.");
     }
 
     // Focus camera on Developer Workstation
@@ -1618,7 +1724,8 @@ class PipelineController {
     }
   }
 
-  selectStation(idx) {
+  selectStation(idx, triggerVoice = false) {
+    this.selectedStationIdx = idx;
     this.sceneManager.focusOnStation(idx);
     const data = state.stationsData[idx];
 
@@ -1718,6 +1825,11 @@ class PipelineController {
       if (i === idx) el.classList.add('active-stage');
       else el.classList.remove('active-stage');
     });
+
+    // Voiceover narration trigger if requested
+    if (triggerVoice && voice && voice.enabled && data.voiceText) {
+      voice.speak(data.voiceText);
+    }
   }
 
   log(text, type = 'info') {
@@ -1756,7 +1868,7 @@ class PipelineController {
           // Landed at destination
           this.sceneManager.payloadMesh.position.copy(this.sceneManager.stationPositions[state.currentStage]);
           this.sceneManager.payloadMesh.position.y = 2.4;
-          this.selectStation(state.currentStage);
+          this.selectStation(state.currentStage, true);
         } else {
           const pt = curve.getPoint(this.transitProgress);
           this.sceneManager.payloadMesh.position.copy(pt);
@@ -1871,9 +1983,35 @@ window.handleSoundToggle = function(e) {
   if (icon) icon.textContent = sound.enabled ? '🔊' : '🔇';
 };
 
+window.handleVoiceToggle = function(e) {
+  if (e && e.stopPropagation) e.stopPropagation();
+  voice.enabled = !voice.enabled;
+  if (!voice.enabled) {
+    voice.stop();
+  }
+  const icon = document.getElementById('voice-icon');
+  const txt = document.getElementById('voice-text');
+  const btn = document.getElementById('btn-voice-toggle');
+  if (icon) icon.textContent = voice.enabled ? '🎙️' : '🔇';
+  if (txt) txt.textContent = voice.enabled ? 'Thuyết Minh: BẬT' : 'Thuyết Minh: TẮT';
+  if (btn) {
+    if (voice.enabled) btn.classList.add('active-voice');
+    else btn.classList.remove('active-voice');
+  }
+};
+
+window.speakCurrentStation = function(e) {
+  if (e && e.stopPropagation) e.stopPropagation();
+  const currentIdx = (pipeline && typeof pipeline.selectedStationIdx === 'number') ? pipeline.selectedStationIdx : state.currentStage;
+  const data = state.stationsData[currentIdx] || state.stationsData[state.currentStage];
+  if (data && data.voiceText && voice) {
+    voice.speak(data.voiceText);
+  }
+};
+
 window.selectStage = function(idx) {
   console.log('[ACTION] Chọn trạm:', idx);
-  if (pipeline) pipeline.selectStation(idx);
+  if (pipeline) pipeline.selectStation(idx, true);
 };
 
 window.switchTab = function(tabName) {
