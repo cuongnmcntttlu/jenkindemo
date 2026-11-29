@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mô Phỏng 3D Quy Trình CI/CD Với Jenkins | Three.js Simulation</title>
+  <link rel="stylesheet" href="css/style.css?v=2.4">
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D Tooltip Hover -->
+  <div id="tooltip-3d" class="tooltip-3d">Trạm</div>
+
+  <!-- Floating Center Start Banner -->
+  <div id="center-start-banner" class="center-start-banner interactive" onclick="window.handlePlayPause(event)" title="Nhấn vào đây để chạy ngay">
+    <div class="center-btn-icon">▶</div>
+    <div class="center-btn-text">BẮT ĐẦU PIPELINE NGAY</div>
+    <div class="center-btn-sub">Mô phỏng 3D luồng tự động hóa DevOps từ Code đến Production</div>
+  </div>
+
+  <!-- Rebuild Feedback Loop Action Banner -->
+  <div id="rebuild-banner" class="rebuild-banner interactive hidden" onclick="window.triggerRebuildFix(event)" title="Nhấn để mô phỏng lập trình viên sửa code và build lại">
+    <div class="rebuild-btn-icon">🛠️</div>
+    <div class="rebuild-btn-content">
+      <div style="font-weight: 700; color: #fff; font-size: 13.5px;">PHÁT HIỆN LỖI KIỂM THỬ: SỬA CODE & BUILD LẠI (HOTFIX REBUILD)</div>
+      <div style="font-size: 11px; color: #fca5a5;">Nhấn vào đây để mô phỏng lập trình viên sửa bug, commit 'hotfix' và kích hoạt Jenkins Rebuild!</div>
+    </div>
+  </div>
+
+  <!-- Interactive HUD Overlay -->
+  <div class="ui-overlay">
+    
+    <!-- Top Header & Controls Bar -->
+    <header class="top-header interactive">
+      <div class="brand-section">
+        <div class="brand-icon">J</div>
+        <div class="brand-text">
+          <h1>MÔ PHỎNG CI/CD PIPELINE VỚI JENKINS</h1>
+          <p>Mô hình 3D trực quan hóa luồng tự động hóa DevOps từ Code đến Production</p>
+        </div>
+        <div class="pipeline-badge" id="build-status-badge">
+          <span class="dot" id="status-dot"></span>
+          <span id="build-badge-text">BUILD #104 : SẴN SÀNG</span>
+        </div>
+      </div>
+
+      <!-- Controls & Actions -->
+      <div class="controls-bar">
+        <button id="btn-play-pause" class="btn btn-primary" onclick="window.handlePlayPause(event)" title="Bắt đầu chạy toàn bộ quy trình pipeline">
+          <span>▶</span> <span id="play-btn-text">Bắt Đầu Pipeline</span>
+        </button>
+        <button id="btn-step-next" class="btn" onclick="window.handleNextStep(event)" title="Đi tới bước tiếp theo">
+          <span>⏭</span> <span>Bước Tiếp</span>
+        </button>
+        <button id="btn-reset" class="btn" onclick="window.handleReset(event)" title="Khởi động lại mô phỏng từ đầu">
+          <span>⏮</span> <span>Đặt Lại</span>
+        </button>
+
+        <!-- Kịch bản kiểm thử -->
+        <select id="select-scenario" class="dropdown-select" onchange="window.handleScenarioChange(this.value)" title="Chọn kịch bản thành công hoặc thất bại">
+          <option value="fail_and_rebuild" selected>🔁 Kịch bản: Lỗi Kiểm Thử ➔ Sửa Bug & Build Lại (Rebuild Loop)</option>
+          <option value="success">✔ Kịch bản: Thành công (Success 100%)</option>
+          <option value="fail_test">❌ Kịch bản: Lỗi Kiểm Thử (Dừng Hẳn)</option>
+        </select>
+
+        <!-- Tốc độ -->
+        <select id="select-speed" class="dropdown-select" onchange="window.handleSpeedChange(this.value)" title="Tốc độ mô phỏng">
+          <option value="1">Tốc độ: 1.0x</option>
+          <option value="1.5">Tốc độ: 1.5x</option>
+          <option value="2">Tốc độ: 2.0x</option>
+          <option value="0.5">Tốc độ: 0.5x</option>
+        </select>
+
+        <!-- Camera Views -->
+        <select id="select-camera" class="dropdown-select" onchange="window.handleCameraChange(this.value)" title="Chọn góc nhìn Camera">
+          <option value="overview">🎥 Góc nhìn: Toàn Cảnh (Overview)</option>
+          <option value="dev">💻 Trạm: Lập Trình Viên (Developer)</option>
+          <option value="git">🐙 Trạm: Git SCM & Webhook</option>
+          <option value="jenkins">⚙️ Trạm: Jenkins Master</option>
+          <option value="build">🔨 Trạm: Build & Compile</option>
+          <option value="test">🧪 Trạm: Automated Testing</option>
+          <option value="docker">📦 Trạm: Docker Registry</option>
+          <option value="prod">🚀 Trạm: Production Cluster</option>
+        </select>
+
+        <!-- Sound Toggle -->
+        <button id="btn-sound" class="btn" onclick="window.handleSoundToggle(event)" title="Bật/Tắt âm thanh hiệu ứng Synth">
+          <span id="sound-icon">🔊</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Middle HUD: Left Station Inspector & Right Console Logs -->
+    <main class="hud-middle">
+      
+      <!-- Left Station Inspector -->
+      <section class="station-card interactive" id="station-inspector">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="card-icon" id="inspector-icon">💻</span>
+            <div>
+              <div class="card-title" id="inspector-title">Trạm 1: Developer Workstation</div>
+              <div style="font-size: 11px; color: var(--accent-cyan);" id="inspector-subtitle">Viết code & Git Push</div>
+            </div>
+          </div>
+          <span class="status-pill status-idle" id="inspector-status">CHỜ</span>
+        </div>
+
+        <div class="card-body">
+          <p id="inspector-desc">
+            Lập trình viên hoàn thiện tính năng hoặc sửa lỗi, thực hiện kiểm tra sơ bộ ở môi trường local và tạo commit lên Git Repository.
+          </p>
+        </div>
+
+        <div>
+          <div style="font-size: 11px; font-weight: 700; color: #fff; margin-bottom: 4px;">CÔNG NGHỆ ÁP DỤNG:</div>
+          <div class="tech-tags" id="inspector-tags">
+            <span class="tech-tag">VS Code</span>
+            <span class="tech-tag">Git CLI</span>
+            <span class="tech-tag">Git Commit</span>
+          </div>
+        </div>
+
+        <div class="metrics-box">
+          <div class="metric-row">
+            <span class="metric-label">Hành động:</span>
+            <span class="metric-val" id="metric-action">git push origin main</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-label">Gói dữ liệu:</span>
+            <span class="metric-val" id="metric-package">Commit Hash: #c4f9a12</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-label">Thời gian thực thi:</span>
+            <span class="metric-val" id="metric-duration">1.2s</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-label">Tác vụ tiếp theo:</span>
+            <span class="metric-val" id="metric-next">Gửi Webhook sang Jenkins</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Tab Panel: Terminal Logs & Knowledge Base -->
+      <section class="right-panel interactive">
+        <div class="panel-tabs">
+          <button class="tab-btn active" data-tab="terminal" onclick="window.switchTab('terminal')">
+            🖥️ Jenkins Console Output
+          </button>
+          <button class="tab-btn" data-tab="knowledge" onclick="window.switchTab('knowledge')">
+            📖 Kiến Thức CI/CD & Jenkins
+          </button>
+          <button class="tab-btn" data-tab="jenkinsfile" onclick="window.switchTab('jenkinsfile')">
+            📄 Jenkinsfile Mẫu
+          </button>
+        </div>
+
+        <!-- Tab 1: Terminal Log View -->
+        <div class="tab-content active" id="tab-terminal">
+          <div class="terminal-view" id="terminal-logs">
+            <div class="log-line log-info">[INFO] Jenkins CI/CD Engine v2.440.1 initialized...</div>
+            <div class="log-line log-info">[INFO] Pipeline executor waiting for trigger event.</div>
+            <div class="log-line log-stage">[Ready] Nhấn 'Bắt Đầu Pipeline' hoặc biểu tượng giữa màn hình để chạy.</div>
+          </div>
+          <div style="margin-top: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-muted);">
+            <span>Chế độ: Pipeline as Code</span>
+            <button id="btn-clear-logs" class="btn" onclick="window.handleClearLogs(event)" style="padding: 3px 8px; font-size: 10px;">Xóa Log</button>
+          </div>
+        </div>
+
+        <!-- Tab 2: Knowledge Base -->
+        <div class="tab-content" id="tab-knowledge">
+          <div class="guide-content">
+            <div class="guide-step">
+              <div class="guide-step-title">1. CI (Continuous Integration) là gì?</div>
+              <p>Tích hợp liên tục: Mỗi khi developer đẩy mã nguồn mới lên Git, hệ thống Jenkins tự động tải mã nguồn về, chạy quá trình Build (biên dịch, cài dependency) và chạy Automated Tests (Unit Test, Integration Test). Đảm bảo phát hiện lỗi sớm ngay khi code mới được ghép vào nhánh chính.</p>
+            </div>
+            <div class="guide-step">
+              <div class="guide-step-title">2. CD (Continuous Delivery & Deployment) là gì?</div>
+              <p>Phân phối & Triển khai liên tục: Sau khi qua ải kiểm thử, mã nguồn được đóng gói thành Docker Image đẩy lên Registry. Tiếp theo tự động deploy lên môi trường Staging (QA) và đẩy trực tiếp lên Production (K8s/Cloud) mà không cần can thiệp thủ công.</p>
+            </div>
+            <div class="guide-step">
+              <div class="guide-step-title">3. Vai trò trung tâm của Jenkins</div>
+              <p>Jenkins đóng vai trò là "Tổng tư lệnh" (Master/Controller) lắng nghe sự kiện Webhook từ Git, phân bổ việc cho các Build Agents/Nodes (hoặc Docker Containers) để thực thi pipeline tuần tự hoặc song song theo khai báo trong file <code>Jenkinsfile</code>.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Jenkinsfile Sample -->
+        <div class="tab-content" id="tab-jenkinsfile">
+          <pre style="background: #050811; border-radius: 6px; padding: 10px; font-family: var(--font-mono); font-size: 11px; color: #a5f3fc; line-height: 1.45; overflow-x: auto;">
+pipeline {
+    agent any
+
+    stages {
+        stage('Checkout SCM') {
+            steps {
+                git branch: 'main', url: 'https://github.com/company/app.git'
+            }
+        }
+        stage('Build & Compile') {
+            steps {
+                sh 'mvn clean compile'
+            }
+        }
+        stage('Automated Test') {
+            steps {
+                sh 'mvn test'
+                sonarQubeScan()
+            }
+        }
+        stage('Docker Package') {
+            steps {
+                sh 'docker build -t company/app:${BUILD_NUMBER} .'
+                sh 'docker push company/app:${BUILD_NUMBER}'
+            }
+        }
+        stage('Deploy Staging') {
+            steps {
+                sh 'kubectl apply -f k8s/staging/'
+            }
+        }
+        stage('Deploy Production') {
+            steps {
+                sh 'kubectl apply -f k8s/production/'
+            }
+        }
+    }
+    post {
+        always {
+            cleanWs()
+        }
+        success {
+            slackSend channel: '#devops', message: "SUCCESS: Build #${BUILD_NUMBER}"
+        }
+        failure {
+            slackSend channel: '#devops', message: "FAILED: Build #${BUILD_NUMBER} has broken!"
+        }
+    }
+}
+          </pre>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Dock: 8 Pipeline Stages Progress Bar -->
+    <footer class="bottom-dock interactive">
+      <!-- Live Educational Narration Banner -->
+      <div class="narration-banner" id="narration-banner">
+        <span class="narration-tag">💡 BƯỚC NÀY LÀM GÌ:</span>
+        <span class="narration-text" id="narration-text">👨‍💻 Lập trình viên viết mã nguồn trên máy tính local (VS Code), chạy thử nghiệm sơ bộ và thực hiện git commit & git push. Đây là bước khởi đầu của chu trình CI/CD.</span>
+      </div>
+
+      <div class="progress-header">
+        <span style="font-weight: 700; color: #fff;">TIẾN TRÌNH PIPELINE (STAGES TRACKER):</span>
+        <span id="pipeline-overall-percent" style="font-family: var(--font-mono); color: var(--accent-cyan); font-weight: bold;">0% HOÀN THÀNH</span>
+      </div>
+
+      <div class="pipeline-track" id="pipeline-track">
+        <!-- 8 Stages with direct onclick -->
+        <div class="stage-node active-stage" data-stage="0" onclick="window.selectStage(0)" title="Xem Trạm 1">
+          <span class="stage-num">01. SCM</span>
+          <span class="stage-name">Developer Commit</span>
+          <span class="stage-indicator"></span>
+        </div>
+        <div class="stage-node" data-stage="1" onclick="window.selectStage(1)" title="Xem Trạm 2">
+          <span class="stage-num">02. GIT</span>
+          <span class="stage-name">Git & Webhook</span>
+          <span class="stage-indicator"></span>
+        </div>
+        <div class="stage-node" data-stage="2" onclick="window.selectStage(2)" title="Xem Trạm 3">
+          <span class="stage-num">03. MASTER</span>
+          <span class="stage-name">Jenkins Controller</span>
+          <span class="stage-indicator"></span>
+        </div>
+        <div class="stage-node" data-stage="3" onclick="window.selectStage(3)" title="Xem Trạm 4">
+          <span class="stage-num">04. BUILD</span>
+          <span class="stage-name">Compile & Package</span>
+          <span class="stage-indicator"></span>
+        </div>
+        <div class="stage-node" data-stage="4" onclick="window.selectStage(4)" title="Xem Trạm 5">
+          <span class="stage-num">05. TEST</span>
+          <span class="stage-name">Automated Tests</span>
+          <span class="stage-indicator"></span>
+        </div>
+        <div class="stage-node" data-stage="5" onclick="window.selectStage(5)" title="Xem Trạm 6">
+          <span class="stage-num">06. REGISTRY</span>
+          <span class="stage-name">Docker Image Push</span>
+          <span class="stage-indicator"></span>
+        </div>
+        <div class="stage-node" data-stage="6" onclick="window.selectStage(6)" title="Xem Trạm 7">
+          <span class="stage-num">07. STAGING</span>
+          <span class="stage-name">Deploy QA / Staging</span>
+          <span class="stage-indicator"></span>
+        </div>
+        <div class="stage-node" data-stage="7" onclick="window.selectStage(7)" title="Xem Trạm 8">
+          <span class="stage-num">08. PROD</span>
+          <span class="stage-name">Deploy Production</span>
+          <span class="stage-indicator"></span>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Three.js and OrbitControls Libraries -->
+  <script src="js/three.min.js?v=2.4"></script>
+  <script src="js/OrbitControls.js?v=2.4"></script>
+  <!-- Main 3D Simulation Logic with cache buster -->
+  <script src="js/main.js?v=2.4"></script>
+</body>
+</html>
