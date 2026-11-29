@@ -328,10 +328,11 @@ class SoundController {
 
 const sound = new SoundController();
 
-// Voice Narrator using Web Speech API (Giọng đọc tiếng Việt tự nhiên)
+// Voice Narrator with Studio Audio Files + Web Speech Fallback (Giọng nói tự nhiên, chất lượng cao)
 class VoiceNarrator {
   constructor() {
     this.enabled = true;
+    this.currentAudio = null;
     this.synth = window.speechSynthesis;
     this.voice = null;
     this.isSpeaking = false;
@@ -343,8 +344,10 @@ class VoiceNarrator {
     const loadVoices = () => {
       try {
         const voices = this.synth.getVoices();
-        // Priority 1: Vietnamese Voice (vi-VN)
-        this.voice = voices.find(v => v.lang && (v.lang.toLowerCase().includes('vi') || v.lang.toLowerCase().includes('vn'))) || null;
+        // Priority: Natural / Neural Vietnamese voices first
+        this.voice = voices.find(v => v.lang && v.lang.toLowerCase().includes('vi') && (v.name.includes('Natural') || v.name.includes('Neural') || v.name.includes('Google') || v.name.includes('HoaiMy')))
+          || voices.find(v => v.lang && (v.lang.toLowerCase().includes('vi') || v.lang.toLowerCase().includes('vn')))
+          || null;
       } catch (e) {}
     };
     loadVoices();
@@ -353,7 +356,60 @@ class VoiceNarrator {
     }
   }
 
-  speak(text) {
+  // Play studio-recorded natural audio clip (.mp3) with Web Speech fallback
+  playAudioClip(audioPath, fallbackText) {
+    if (!this.enabled) return;
+    this.stop();
+
+    const audio = new Audio(audioPath);
+    this.currentAudio = audio;
+    audio.volume = 1.0;
+
+    audio.onplay = () => {
+      this.isSpeaking = true;
+      this.updateAudioIndicator(true);
+    };
+
+    audio.onended = () => {
+      this.isSpeaking = false;
+      this.updateAudioIndicator(false);
+      this.currentAudio = null;
+    };
+
+    audio.onerror = (err) => {
+      console.warn('Không thể phát file âm thanh ' + audioPath + ', chuyển sang Web Speech API:', err);
+      this.currentAudio = null;
+      if (fallbackText) {
+        this.speakFallback(fallbackText);
+      } else {
+        this.isSpeaking = false;
+        this.updateAudioIndicator(false);
+      }
+    };
+
+    audio.play().catch(e => {
+      console.warn('Trình duyệt chặn autoplay âm thanh, thử Web Speech API:', e);
+      if (fallbackText) {
+        this.speakFallback(fallbackText);
+      }
+    });
+  }
+
+  speakStation(idx) {
+    if (!this.enabled) return;
+    const data = state.stationsData[idx];
+    const text = data ? data.voiceText : '';
+    const audioPath = `audio/station_${idx}.mp3`;
+    this.playAudioClip(audioPath, text);
+  }
+
+  speakEvent(eventName, fallbackText) {
+    if (!this.enabled) return;
+    const audioPath = `audio/${eventName}.mp3`;
+    this.playAudioClip(audioPath, fallbackText);
+  }
+
+  speakFallback(text) {
     if (!this.enabled || !this.synth) return;
     try {
       this.stop();
@@ -362,7 +418,7 @@ class VoiceNarrator {
         utterance.voice = this.voice;
       }
       utterance.lang = 'vi-VN';
-      utterance.rate = 1.02; // Tốc độ đọc tự nhiên, rõ ràng
+      utterance.rate = 1.0;
       utterance.pitch = 1.0;
 
       utterance.onstart = () => {
@@ -384,7 +440,18 @@ class VoiceNarrator {
     }
   }
 
+  speak(text) {
+    this.speakFallback(text);
+  }
+
   stop() {
+    if (this.currentAudio) {
+      try {
+        this.currentAudio.pause();
+        this.currentAudio.currentTime = 0;
+      } catch (e) {}
+      this.currentAudio = null;
+    }
     try {
       if (this.synth && (this.synth.speaking || this.synth.pending)) {
         this.synth.cancel();
@@ -1558,9 +1625,9 @@ class PipelineController {
 
       if (voice && voice.enabled) {
         if (state.isRebuilding) {
-          voice.speak("Chúc mừng! Vòng lặp sửa lỗi và rebuild đã thành công rực rỡ. Toàn bộ mã nguồn đã vượt qua kiểm thử và triển khai an toàn lên Production.");
+          voice.speakEvent('pipeline_success', "Chúc mừng! Vòng lặp sửa lỗi và rebuild đã thành công rực rỡ. Toàn bộ mã nguồn đã vượt qua kiểm thử và triển khai an toàn lên Production.");
         } else {
-          voice.speak("Chúc mừng! Toàn bộ quy trình CI/CD với Jenkins đã hoàn tất thành công. Ứng dụng đã sẵn sàng phục vụ người dùng trên Production.");
+          voice.speakEvent('pipeline_success', "Chúc mừng! Toàn bộ quy trình CI/CD với Jenkins đã hoàn tất thành công. Ứng dụng đã sẵn sàng phục vụ người dùng trên Production.");
         }
       }
 
@@ -1604,7 +1671,7 @@ class PipelineController {
     sound.playFailSound();
 
     if (voice && voice.enabled) {
-      voice.speak("Cảnh báo! Phát hiện lỗi kiểm thử tự động. Jenkins đã ngừng khẩn cấp pipeline, kích hoạt lệnh rollback và gửi thông báo về máy lập trình viên để sửa bug.");
+      voice.speakEvent('test_failed', "Cảnh báo! Phát hiện lỗi kiểm thử tự động. Jenkins đã ngừng khẩn cấp pipeline, kích hoạt lệnh rollback và gửi thông báo về máy lập trình viên để sửa bug.");
     }
 
     const narrationEl = document.getElementById('narration-text');
@@ -1647,7 +1714,7 @@ class PipelineController {
     }
 
     if (voice && voice.enabled) {
-      voice.speak("Lập trình viên nhận báo cáo lỗi từ Jenkins, đang sửa code và commit hotfix lên Git để tự động kích hoạt build lại.");
+      voice.speakEvent('rebuild_fix', "Lập trình viên nhận báo cáo lỗi từ Jenkins, đang sửa code và commit hotfix lên Git để tự động kích hoạt build lại.");
     }
 
     // Focus camera on Developer Workstation
@@ -1827,8 +1894,8 @@ class PipelineController {
     });
 
     // Voiceover narration trigger if requested
-    if (triggerVoice && voice && voice.enabled && data.voiceText) {
-      voice.speak(data.voiceText);
+    if (triggerVoice && voice && voice.enabled) {
+      voice.speakStation(idx);
     }
   }
 
@@ -2003,9 +2070,8 @@ window.handleVoiceToggle = function(e) {
 window.speakCurrentStation = function(e) {
   if (e && e.stopPropagation) e.stopPropagation();
   const currentIdx = (pipeline && typeof pipeline.selectedStationIdx === 'number') ? pipeline.selectedStationIdx : state.currentStage;
-  const data = state.stationsData[currentIdx] || state.stationsData[state.currentStage];
-  if (data && data.voiceText && voice) {
-    voice.speak(data.voiceText);
+  if (voice) {
+    voice.speakStation(currentIdx);
   }
 };
 
