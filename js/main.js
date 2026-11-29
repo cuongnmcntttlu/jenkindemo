@@ -30,7 +30,20 @@ const state = {
       duration: '1.2s',
       nextAction: 'Đẩy commit lên Remote Repository',
       desc: 'Lập trình viên hoàn thành tính năng, kiểm thử cục bộ và thực hiện git commit để đưa mã nguồn vào hệ thống quản lý phiên bản.',
-      story: '👨‍💻 Lập trình viên viết mã nguồn trên máy tính local (VS Code), chạy thử nghiệm sơ bộ và thực hiện git commit & git push. Đây là bước kích hoạt ban đầu của chu trình CI/CD.'
+      story: '👨‍💻 Lập trình viên viết mã nguồn trên máy tính local (VS Code), chạy thử nghiệm sơ bộ và thực hiện git commit & git push. Đây là bước kích hoạt ban đầu của chu trình CI/CD.',
+      coreRole: 'Nơi sản sinh hoặc chỉnh sửa mã nguồn. Đảm bảo code chạy ổn định trên máy cá nhân trước khi đưa vào luồng CI/CD.',
+      workflow: [
+        'Nhận yêu cầu tính năng / sửa lỗi từ Jira, tạo nhánh tính năng: git checkout -b feat/payment',
+        'Lập trình trên IDE (VS Code, IntelliJ IDEA) và chạy linter kiểm tra chuẩn code',
+        'Chạy Unit Test cục bộ trên máy dev để đảm bảo không gãy logic cơ bản',
+        'Đóng gói thay đổi (git add .) và tạo commit kèm thông điệp rõ ràng',
+        'Đẩy nhánh mã nguồn lên Remote Git: git push origin main'
+      ],
+      input: 'Yêu cầu tính năng (User Story / Jira Ticket) từ Product Manager',
+      output: 'Git Commit (#c4f9a12) chứa mã nguồn sạch được đẩy lên nhánh chính',
+      commands: 'git status\ngit add .\ngit commit -m "feat(api): optimize response"\ngit push origin main',
+      failureScenario: 'Xảy ra xung đột mã nguồn (Merge Conflict) khi nhiều người cùng sửa 1 file -> Dev cần pull code mới về và giải quyết xung đột thủ công trước khi push lại.',
+      jenkinsSnippet: '// Diễn ra ở máy Developer trước khi kích hoạt Jenkins\ngit push origin main'
     },
     {
       id: 1,
@@ -45,7 +58,19 @@ const state = {
       duration: '0.8s',
       nextAction: 'Kích hoạt Jenkins Controller',
       desc: 'Remote Git tiếp nhận commit mới. Ngay lập tức, cơ chế Webhook tự động bắn HTTP POST request thông báo sang Jenkins Controller.',
-      story: '🐙 GitHub/GitLab nhận commit mới trên nhánh main và tự động phát lệnh Webhook (HTTP POST) sang Jenkins Master mà không cần bất kỳ sự can thiệp thủ công nào.'
+      story: '🐙 GitHub/GitLab nhận commit mới trên nhánh main và tự động phát lệnh Webhook (HTTP POST) sang Jenkins Master mà không cần bất kỳ sự can thiệp thủ công nào.',
+      coreRole: 'Máy chủ lưu trữ mã nguồn tập trung (Single Source of Truth) và kích hoạt tự động hóa qua cơ chế Webhook Event.',
+      workflow: [
+        'Tiếp nhận gói commit mới qua kết nối an toàn SSH / HTTPS',
+        'Xác thực quyền hạn lập trình viên (SSH Key / Personal Access Token / Branch Protection Rules)',
+        'Ghi nhận lịch sử Git Log và cập nhật trạng thái nhánh main',
+        'Kích hoạt Webhook: Tự động gửi gói tin HTTP POST Payload (JSON) tới máy chủ Jenkins Controller'
+      ],
+      input: 'Gói commit mã nguồn từ Developer Workstation',
+      output: 'Tín hiệu Webhook HTTP POST Request gửi tới endpoint Jenkins',
+      commands: 'POST https://jenkins.company.com/github-webhook/\nContent-Type: application/json\nHeaders: X-GitHub-Event: push\nPayload: { "ref": "refs/heads/main", "after": "c4f9a12" }',
+      failureScenario: 'Webhook bị lỗi mạng hoặc sai Secret Token -> Jenkins không nhận được thông báo tự động. Cần kiểm tra mục Settings -> Webhooks trên GitHub.',
+      jenkinsSnippet: 'triggers {\n    githubPush() // Lắng nghe sự kiện Webhook từ GitHub\n}'
     },
     {
       id: 2,
@@ -60,7 +85,19 @@ const state = {
       duration: '1.5s',
       nextAction: 'Cấp phát Workspace & Build Agent',
       desc: 'Jenkins Master nhận webhook, khởi tạo Pipeline Run, đọc cú pháp Declarative Jenkinsfile và cấp phát container Worker/Agent để thực thi.',
-      story: '⚙️ Jenkins Master ("Tổng tư lệnh") nhận thông báo Webhook, đọc cấu hình file Jenkinsfile, khởi tạo phiên bản Build và điều phối máy chủ Worker (Build Agent) thực thi.'
+      story: '⚙️ Jenkins Master ("Tổng tư lệnh") nhận thông báo Webhook, đọc cấu hình file Jenkinsfile, khởi tạo phiên bản Build và điều phối máy chủ Worker (Build Agent) thực thi.',
+      coreRole: 'Bộ não trung tâm của toàn bộ hệ thống CI/CD: quản lý hàng đợi build, phân tích Jenkinsfile và điều phối các máy trạm Agent.',
+      workflow: [
+        'Nhận thông báo Webhook từ Git, xác thực và đưa Job vào hàng đợi (Build Queue)',
+        'Đọc và phân tích file Jenkinsfile khai báo quy trình (Pipeline as Code)',
+        'Cấp phát máy trạm Worker (Build Agent) dưới dạng Docker Container hoặc Virtual Machine cô lập',
+        'Khởi tạo số hiệu phiên bản mới (Build #104) và cấp phát thư mục làm việc sạch sẽ (Clean Workspace)'
+      ],
+      input: 'Webhook HTTP Request từ GitHub/GitLab',
+      output: 'Pipeline Instance đang chạy, phân bổ Executor và tài nguyên cho Worker',
+      commands: 'java -jar jenkins.war\n# Jenkins Master tự động kích hoạt Agent:\ndocker run -d --name jenkins-agent-104 maven:3.8-openjdk-11',
+      failureScenario: 'Hết tài nguyên Agent (CPU/RAM đầy) hoặc Docker Daemon gặp sự cố -> Job bị treo ở trạng thái Waiting for next available executor.',
+      jenkinsSnippet: 'pipeline {\n    agent { docker { image "maven:3.8.6-openjdk-11" } }\n    environment {\n        APP_NAME = "api-service"\n    }\n}'
     },
     {
       id: 3,
@@ -75,7 +112,19 @@ const state = {
       duration: '3.4s',
       nextAction: 'Chuyển sang phòng thí nghiệm Test',
       desc: 'Worker tải mã nguồn (Checkout SCM), tải toàn bộ thư viện dependencies và biên dịch mã nguồn thành file nhị phân (Binary/Jar/Dist).',
-      story: '🔨 Máy trạm Build kéo toàn bộ mã nguồn về (Checkout SCM), tải các thư viện dependencies và biên dịch mã nguồn thành file nhị phân (Jar/Binary). Nếu lỗi cú pháp, pipeline sẽ dừng ngay!'
+      story: '🔨 Máy trạm Build kéo toàn bộ mã nguồn về (Checkout SCM), tải các thư viện dependencies và biên dịch mã nguồn thành file nhị phân (Jar/Binary). Nếu lỗi cú pháp, pipeline sẽ dừng ngay!',
+      coreRole: 'Biên dịch mã nguồn thô thành file nhị phân thực thi được. Đảm bảo toàn bộ thư viện cần thiết đều khớp và không có lỗi cú pháp.',
+      workflow: [
+        'Checkout SCM: Clone chính xác phiên bản commit (#c4f9a12) về thư mục làm việc của Worker',
+        'Tải các thư viện phụ thuộc (Dependencies từ Maven Central hoặc npm registry)',
+        'Trình biên dịch (javac / tsc / gcc) phân tích cú pháp và chuyển đổi code thành bytecode/binary',
+        'Đóng gói sơ bộ thành file thực thi cục bộ (.jar, .war hoặc thư mục dist/)'
+      ],
+      input: 'Mã nguồn thô vừa kéo từ Git Repository',
+      output: 'File nhị phân biên dịch thành công (target/api-gateway-1.0.jar)',
+      commands: 'git checkout -f c4f9a12\nmvn clean compile -DskipTests=false\n# Hoặc Node.js:\nnpm ci && npm run build',
+      failureScenario: 'Compilation Error: Lỗi cú pháp code, thiếu thư viện phụ thuộc hoặc xung đột phiên bản JDK/Node. Jenkins đánh dấu FAILURE và dừng quy trình.',
+      jenkinsSnippet: 'stage("Build & Compile") {\n    steps {\n        sh "mvn clean compile"\n    }\n}'
     },
     {
       id: 4,
@@ -90,7 +139,19 @@ const state = {
       duration: '4.1s',
       nextAction: 'Đóng gói Docker Container',
       desc: 'Thực thi kiểm thử tự động toàn diện: Unit Test, Integration Test và quét bảo mật mã nguồn (SAST/SonarQube). Đảm bảo chất lượng trước khi release.',
-      story: '🧪 Hệ thống tự động kích hoạt hàng trăm bài Unit Test, Integration Test và quét lỗ hổng bảo mật SonarQube. Nếu code trượt bài test, Jenkins sẽ báo động đỏ và hủy release!'
+      story: '🧪 Hệ thống tự động kích hoạt hàng trăm bài Unit Test, Integration Test và quét lỗ hổng bảo mật SonarQube. Nếu code trượt bài test, Jenkins sẽ báo động đỏ và hủy release!',
+      coreRole: 'Người gác cổng chất lượng (Quality Gatekeeper). Bảo đảm phần mềm không phát sinh lỗi tiềm ẩn, đạt chuẩn an toàn thông tin trước khi release.',
+      workflow: [
+        'Chạy toàn bộ bài kiểm thử đơn vị (Unit Tests - JUnit/PyTest/Jest)',
+        'Chạy kiểm thử tích hợp (Integration Tests) với cơ sở dữ liệu giả lập (Testcontainers)',
+        'Quét mã nguồn tĩnh (SAST) qua SonarQube: tìm lỗ hổng bảo mật, lỗi code smell và đánh giá nợ kỹ thuật',
+        'Kiểm tra tiêu chuẩn Quality Gate: Đòi hỏi độ bao phủ (Coverage) >= 80% và 0 lỗi bảo mật nghiêm trọng'
+      ],
+      input: 'File nhị phân đã biên dịch kèm các bộ test case',
+      output: 'Báo cáo kiểm thử chi tiết (Test Report: 142/142 Passed) và chứng nhận SonarQube Quality Gate',
+      commands: 'mvn test\nsonar-scanner -Dsonar.projectKey=payment-api -Dsonar.host.url=http://sonar:9000',
+      failureScenario: 'Test Failure (như trong kịch bản lỗi): Có test case bị gãy hoặc độ bao phủ < 80%. Jenkins lập tức bật còi báo động đỏ, dừng pipeline và gửi stacktrace về Developer!',
+      jenkinsSnippet: 'stage("Automated Test") {\n    steps {\n        sh "mvn test"\n        waitForQualityGate abortPipeline: true\n    }\n}'
     },
     {
       id: 5,
@@ -105,7 +166,19 @@ const state = {
       duration: '2.5s',
       nextAction: 'Triển khai sang môi trường Staging',
       desc: 'Mã nguồn đã qua kiểm thử được đóng gói thành Docker Image bất biến (Immutable Image) với số hiệu build tương ứng và đẩy vào Private Container Registry.',
-      story: '📦 Sau khi vượt qua bài kiểm tra chất lượng, mã nguồn được đóng gói thành Docker Image bất biến với số hiệu phiên bản (Tag) tương ứng và đẩy vào kho chứa Docker Registry.'
+      story: '📦 Sau khi vượt qua bài kiểm tra chất lượng, mã nguồn được đóng gói thành Docker Image bất biến với số hiệu phiên bản (Tag) tương ứng và đẩy vào kho chứa Docker Registry.',
+      coreRole: 'Đóng gói ứng dụng thành một Docker Image bất biến (Immutable Artifact), đảm bảo "chạy ở đâu cũng giống hệt nhau" (máy dev, staging, hay production).',
+      workflow: [
+        'Đọc file Dockerfile cấu hình môi trường ứng dụng tối giản',
+        'Đóng gói file nhị phân vào container image (Multi-stage build)',
+        'Gán nhãn định danh bất biến (Image Tagging) theo mã commit và số hiệu build: app:v1.0.4-c4f9a12',
+        'Xác thực thông tin đăng nhập và đẩy (Push) image lên kho chứa Private Registry (Docker Hub / AWS ECR)'
+      ],
+      input: 'File nhị phân đã qua kiểm định an toàn + file cấu hình Dockerfile',
+      output: 'Docker Image chính thức mang mã băm sha256 lưu trữ an toàn trên Registry',
+      commands: 'docker build -t registry.company.com/app:v1.0.4 .\ndocker login -u $DOCKER_USER -p $DOCKER_PASS\ndocker push registry.company.com/app:v1.0.4',
+      failureScenario: 'Hết dung lượng đĩa trên Agent hoặc sai tài khoản đăng nhập Registry (Unauthorized) -> Không thể đẩy image.',
+      jenkinsSnippet: 'stage("Docker Package") {\n    steps {\n        sh "docker build -t registry.company.com/app:${BUILD_NUMBER} ."\n        sh "docker push registry.company.com/app:${BUILD_NUMBER}"\n    }\n}'
     },
     {
       id: 6,
@@ -120,7 +193,19 @@ const state = {
       duration: '3.0s',
       nextAction: 'Kích hoạt Continuous Deployment lên Production',
       desc: 'Triển khai tự động lên môi trường tiền sản xuất (Staging/QA). Chạy Smoke Test kiểm tra đường truyền và độ ổn định thực tế của dịch vụ.',
-      story: '🎯 Jenkins tự động triển khai phiên bản mới lên môi trường Staging/QA. Đội ngũ kiểm thử hoặc kịch bản tự động sẽ chạy Smoke Test kiểm tra độ ổn định thực tế trước khi lên Production.'
+      story: '🎯 Jenkins tự động triển khai phiên bản mới lên môi trường Staging/QA. Đội ngũ kiểm thử hoặc kịch bản tự động sẽ chạy Smoke Test kiểm tra độ ổn định thực tế trước khi lên Production.',
+      coreRole: 'Môi trường mô phỏng giống hệt 99% thực tế để tiến hành kiểm thử chấp nhận (UAT) mà không gây rủi ro cho người dùng thật.',
+      workflow: [
+        'Kết nối an toàn tới cụm Kubernetes Staging qua kubeconfig',
+        'Kéo Docker Image mới từ Registry và cập nhật cấu hình Deployment trong namespace staging',
+        'Chờ các Pods khởi động thành công (Running) và vượt qua Readiness Probe',
+        'Chạy Smoke Test tự động kiểm tra các API cốt lõi (Health check, Login, Database ping)'
+      ],
+      input: 'Docker Image từ Container Registry',
+      output: 'Môi trường Staging hoạt động ổn định, vượt qua bài kiểm tra Smoke Test (Health: 200 OK)',
+      commands: 'kubectl apply -f k8s/staging/deployment.yaml\nkubectl rollout status deployment/app-staging -n staging\ncurl -f http://staging.internal/actuator/health',
+      failureScenario: 'CrashLoopBackOff do sai cấu hình biến môi trường kết nối database trên staging -> Smoke test báo timeout, pipeline dừng lại.',
+      jenkinsSnippet: 'stage("Deploy Staging") {\n    steps {\n        sh "kubectl apply -f k8s/staging/"\n        sh "curl -f http://staging.company.com/health"\n    }\n}'
     },
     {
       id: 7,
@@ -135,9 +220,22 @@ const state = {
       duration: '2.8s',
       nextAction: 'Hoàn tất Pipeline & Gửi thông báo Slack',
       desc: 'Triển khai không gián đoạn (Rolling Update / Blue-Green) trực tiếp lên cụm Kubernetes Production. Phân phối lượng truy cập người dùng thật an toàn!',
-      story: '🚀 Đỉnh cao của CD: Tự động triển khai lên cụm máy chủ Production (Kubernetes) theo chiến lược Rolling Update (0 giây downtime). Người dùng thật truy cập tính năng mới ngay lập tức!'
+      story: '🚀 Đỉnh cao của CD: Tự động triển khai lên cụm máy chủ Production (Kubernetes) theo chiến lược Rolling Update (0 giây downtime). Người dùng thật truy cập tính năng mới ngay lập tức!',
+      coreRole: 'Đích đến cuối cùng của chu trình DevOps: Đưa tính năng mới đến tay khách hàng mà không gián đoạn dịch vụ dù chỉ 1 giây.',
+      workflow: [
+        'Triển khai Rolling Update: Thay thế từng Pod cũ bằng Pod mới một cách tuần tự',
+        'Load Balancer (Ingress) kiểm tra độ sẵn sàng và bắt đầu phân bổ lưu lượng truy cập của người dùng thực tế sang Pod mới',
+        'Tự động hủy các Pod phiên bản cũ sau khi Pod mới đã hoạt động hoàn toàn ổn định',
+        'Hệ thống Prometheus & Grafana theo dõi độ trễ (Latency) và tỷ lệ lỗi (Error Rate) sau khi cập nhật',
+        'Jenkins phát tín hiệu thông báo hoàn tất tới toàn công ty qua kênh Slack / Teams'
+      ],
+      input: 'Phiên bản ứng dụng đã được nghiệm thu 100% tại môi trường Staging',
+      output: 'Ứng dụng chạy trực tiếp phục vụ hàng chục nghìn lượt truy cập thực tế/giây',
+      commands: 'kubectl set image deployment/app-prod app=registry.company.com/app:v1.0.4 -n production\nkubectl rollout status deployment/app-prod -n production\n# Nếu có sự cố, rollback trong 2 giây:\n# kubectl rollout undo deployment/app-prod -n production',
+      failureScenario: 'Tỷ lệ lỗi tăng đột biến trên production -> Hệ thống giám sát kích hoạt lệnh rollback tự động chỉ trong 2 giây (kubectl rollout undo) để khôi phục phiên bản trước.',
+      jenkinsSnippet: 'stage("Deploy Production") {\n    steps {\n        sh "kubectl apply -f k8s/production/"\n    }\n    post {\n        success {\n            slackSend channel: "#devops", message: "🚀 Deploy Production Thành Công!"\n        }\n    }\n}'
     }
-  ]
+  ],
 };
 
 // Web Audio API Sound Synthesizer
@@ -1524,15 +1622,61 @@ class PipelineController {
     this.sceneManager.focusOnStation(idx);
     const data = state.stationsData[idx];
 
-    // Populate Inspector UI
-    document.getElementById('inspector-icon').textContent = data.icon;
-    document.getElementById('inspector-title').textContent = `Trạm ${idx + 1}: ${data.name}`;
-    document.getElementById('inspector-subtitle').textContent = data.subtitle;
-    document.getElementById('inspector-desc').textContent = data.desc;
-    document.getElementById('metric-action').textContent = data.action;
-    document.getElementById('metric-package').textContent = data.packageInfo;
-    document.getElementById('metric-duration').textContent = data.duration;
-    document.getElementById('metric-next').textContent = data.nextAction;
+    // Populate Basic Inspector UI
+    const iconEl = document.getElementById('inspector-icon');
+    if (iconEl) iconEl.textContent = data.icon;
+    const titleEl = document.getElementById('inspector-title');
+    if (titleEl) titleEl.textContent = `Trạm ${idx + 1}: ${data.name}`;
+    const subEl = document.getElementById('inspector-subtitle');
+    if (subEl) subEl.textContent = data.subtitle;
+
+    // Status pill
+    const pill = document.getElementById('inspector-status');
+    if (pill) {
+      pill.className = `status-pill status-${data.status}`;
+      pill.textContent = data.status.toUpperCase();
+    }
+
+    // Core Role
+    const roleEl = document.getElementById('inspector-core-role');
+    if (roleEl) roleEl.textContent = data.coreRole || data.desc;
+
+    // Workflow List
+    const wfList = document.getElementById('inspector-workflow-list');
+    if (wfList && data.workflow) {
+      wfList.innerHTML = '';
+      data.workflow.forEach(step => {
+        const li = document.createElement('li');
+        li.textContent = step;
+        wfList.appendChild(li);
+      });
+    }
+
+    // Commands Box
+    const cmdBox = document.getElementById('inspector-cmd-box');
+    if (cmdBox) cmdBox.textContent = data.commands || data.action;
+
+    // IO
+    const inputEl = document.getElementById('inspector-input-text');
+    if (inputEl) inputEl.textContent = data.input || data.packageInfo;
+    const outputEl = document.getElementById('inspector-output-text');
+    if (outputEl) outputEl.textContent = data.output || data.nextAction;
+
+    // Failure
+    const failEl = document.getElementById('inspector-failure-text');
+    if (failEl) failEl.textContent = data.failureScenario || 'Kiểm tra log console để tìm nguyên nhân.';
+
+    // Tech Tags
+    const tagsContainer = document.getElementById('inspector-tags');
+    if (tagsContainer) {
+      tagsContainer.innerHTML = '';
+      data.tags.forEach(tag => {
+        const span = document.createElement('span');
+        span.className = 'tech-tag';
+        span.textContent = tag;
+        tagsContainer.appendChild(span);
+      });
+    }
 
     // Update Narration Banner
     const narrationEl = document.getElementById('narration-text');
@@ -1540,20 +1684,34 @@ class PipelineController {
       narrationEl.textContent = data.story;
     }
 
-    // Status pill
-    const pill = document.getElementById('inspector-status');
-    pill.className = `status-pill status-${data.status}`;
-    pill.textContent = data.status.toUpperCase();
+    // Populate Deep Dive Modal
+    const mIcon = document.getElementById('modal-icon');
+    if (mIcon) mIcon.textContent = data.icon;
+    const mTitle = document.getElementById('modal-title');
+    if (mTitle) mTitle.textContent = `Trạm ${idx + 1}: ${data.name} (${data.subtitle})`;
+    const mRole = document.getElementById('modal-role');
+    if (mRole) mRole.textContent = data.coreRole || data.desc;
 
-    // Tech Tags
-    const tagsContainer = document.getElementById('inspector-tags');
-    tagsContainer.innerHTML = '';
-    data.tags.forEach(tag => {
-      const span = document.createElement('span');
-      span.className = 'tech-tag';
-      span.textContent = tag;
-      tagsContainer.appendChild(span);
-    });
+    const mWf = document.getElementById('modal-workflow');
+    if (mWf && data.workflow) {
+      mWf.innerHTML = '';
+      data.workflow.forEach(step => {
+        const li = document.createElement('li');
+        li.textContent = step;
+        mWf.appendChild(li);
+      });
+    }
+
+    const mIn = document.getElementById('modal-input');
+    if (mIn) mIn.textContent = data.input;
+    const mOut = document.getElementById('modal-output');
+    if (mOut) mOut.textContent = data.output;
+    const mCmd = document.getElementById('modal-commands');
+    if (mCmd) mCmd.textContent = data.commands;
+    const mFail = document.getElementById('modal-failure');
+    if (mFail) mFail.textContent = data.failureScenario;
+    const mJk = document.getElementById('modal-jenkins');
+    if (mJk) mJk.textContent = data.jenkinsSnippet;
 
     // Highlight dock item
     document.querySelectorAll('.stage-node').forEach((el, i) => {
@@ -1738,6 +1896,31 @@ window.triggerRebuildFix = function(e) {
   if (e && e.stopPropagation) e.stopPropagation();
   console.log('[ACTION] Kích hoạt Sửa Bug & Rebuild Loop');
   if (pipeline) pipeline.executeRebuildLoop();
+};
+
+window.switchInspTab = function(tabName) {
+  document.querySelectorAll('.insp-tab-btn').forEach(btn => {
+    if (btn.getAttribute('data-insptab') === tabName) btn.classList.add('active');
+    else btn.classList.remove('active');
+  });
+
+  const allTabs = ['overview', 'commands', 'io', 'trouble'];
+  allTabs.forEach(name => {
+    const el = document.getElementById(`insptab-${name}`);
+    if (el) el.style.display = (name === tabName) ? 'block' : 'none';
+  });
+};
+
+window.openDeepDiveModal = function(e) {
+  if (e && e.stopPropagation) e.stopPropagation();
+  const modal = document.getElementById('deep-dive-modal');
+  if (modal) modal.classList.add('active');
+};
+
+window.closeDeepDiveModal = function(e) {
+  if (e && e.stopPropagation) e.stopPropagation();
+  const modal = document.getElementById('deep-dive-modal');
+  if (modal) modal.classList.remove('active');
 };
 
 // Global instances

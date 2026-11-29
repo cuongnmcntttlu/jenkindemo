@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mô Phỏng 3D Quy Trình CI/CD Với Jenkins | Three.js Simulation</title>
-  <link rel="stylesheet" href="css/style.css?v=2.4">
+  <link rel="stylesheet" href="css/style.css?v=2.5">
 </head>
 <body>
   <!-- 3D WebGL Canvas -->
@@ -108,12 +108,55 @@
           <span class="status-pill status-idle" id="inspector-status">CHỜ</span>
         </div>
 
-        <div class="card-body">
-          <p id="inspector-desc">
-            Lập trình viên hoàn thiện tính năng hoặc sửa lỗi, thực hiện kiểm tra sơ bộ ở môi trường local và tạo commit lên Git Repository.
-          </p>
+        <!-- Sub Tabs inside Inspector Card -->
+        <div class="inspector-tabs">
+          <button class="insp-tab-btn active" data-insptab="overview" onclick="window.switchInspTab('overview')">📋 Quy Trình</button>
+          <button class="insp-tab-btn" data-insptab="commands" onclick="window.switchInspTab('commands')">💻 Lệnh CLI</button>
+          <button class="insp-tab-btn" data-insptab="io" onclick="window.switchInspTab('io')">📥 Vào / Ra</button>
+          <button class="insp-tab-btn" data-insptab="trouble" onclick="window.switchInspTab('trouble')">⚠️ Xử Lý Lỗi</button>
         </div>
 
+        <!-- Insp Tab 1: Overview & Workflow -->
+        <div class="insp-content active" id="insptab-overview">
+          <div class="insp-section-box">
+            <div class="insp-section-title">🎯 VAI TRÒ CỐT LÕI</div>
+            <p id="inspector-core-role" style="color: #cbd5e1; margin-bottom: 8px;">Nơi sản sinh hoặc sửa mã nguồn.</p>
+            <div class="insp-section-title">⚙️ QUY TRÌNH CHI TIẾT TẠI TRẠM:</div>
+            <ol class="workflow-list" id="inspector-workflow-list">
+              <li>Lập trình viên viết code và kiểm thử local</li>
+            </ol>
+          </div>
+        </div>
+
+        <!-- Insp Tab 2: Commands -->
+        <div class="insp-content" id="insptab-commands" style="display: none;">
+          <div class="insp-section-box">
+            <div class="insp-section-title">💻 CÂU LỆNH BASH / TERMINAL THỰC TẾ:</div>
+            <pre class="code-box" id="inspector-cmd-box">git push origin main</pre>
+          </div>
+        </div>
+
+        <!-- Insp Tab 3: IO (Input & Output) -->
+        <div class="insp-content" id="insptab-io" style="display: none;">
+          <div class="insp-section-box" style="margin-bottom: 6px;">
+            <div class="insp-section-title">📥 TIẾP NHẬN ĐẦU VÀO (INPUT):</div>
+            <p id="inspector-input-text" style="color: #cbd5e1;">Yêu cầu tính năng (Jira)</p>
+          </div>
+          <div class="insp-section-box">
+            <div class="insp-section-title">📤 SẢN PHẨM ĐẦU RA (OUTPUT):</div>
+            <p id="inspector-output-text" style="color: #a7f3d0;">Commit mã nguồn sạch trên Git</p>
+          </div>
+        </div>
+
+        <!-- Insp Tab 4: Troubleshooting -->
+        <div class="insp-content" id="insptab-trouble" style="display: none;">
+          <div class="insp-section-box" style="border-color: rgba(239, 68, 68, 0.4);">
+            <div class="insp-section-title" style="color: #f87171;">⚠️ NẾU GẶP SỰ CỐ / THẤT BẠI:</div>
+            <p id="inspector-failure-text" style="color: #fca5a5;">Xảy ra lỗi conflict...</p>
+          </div>
+        </div>
+
+        <!-- Tech tags -->
         <div>
           <div style="font-size: 11px; font-weight: 700; color: #fff; margin-bottom: 4px;">CÔNG NGHỆ ÁP DỤNG:</div>
           <div class="tech-tags" id="inspector-tags">
@@ -123,24 +166,9 @@
           </div>
         </div>
 
-        <div class="metrics-box">
-          <div class="metric-row">
-            <span class="metric-label">Hành động:</span>
-            <span class="metric-val" id="metric-action">git push origin main</span>
-          </div>
-          <div class="metric-row">
-            <span class="metric-label">Gói dữ liệu:</span>
-            <span class="metric-val" id="metric-package">Commit Hash: #c4f9a12</span>
-          </div>
-          <div class="metric-row">
-            <span class="metric-label">Thời gian thực thi:</span>
-            <span class="metric-val" id="metric-duration">1.2s</span>
-          </div>
-          <div class="metric-row">
-            <span class="metric-label">Tác vụ tiếp theo:</span>
-            <span class="metric-val" id="metric-next">Gửi Webhook sang Jenkins</span>
-          </div>
-        </div>
+        <button class="btn btn-primary" onclick="window.openDeepDiveModal(event)" style="width: 100%; justify-content: center; font-size: 12px; padding: 7px 10px;">
+          🔍 MỞ BẢNG PHÂN TÍCH CHUYÊN SÂU
+        </button>
       </section>
 
       <!-- Right Tab Panel: Terminal Logs & Knowledge Base -->
@@ -306,10 +334,57 @@ pipeline {
 
   </div>
 
+  <!-- Deep Dive Analysis Modal -->
+  <div id="deep-dive-modal" class="modal-overlay interactive" onclick="window.closeDeepDiveModal(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title">
+          <span id="modal-icon" style="font-size: 26px;">💻</span>
+          <span id="modal-title">Trạm 1: Developer Workstation</span>
+        </div>
+        <button class="modal-close-btn" onclick="window.closeDeepDiveModal(event)">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="detail-card">
+          <div class="detail-card-title">🎯 VAI TRÒ CỐT LÕI TRONG CI/CD</div>
+          <div class="detail-card-body" id="modal-role">...</div>
+        </div>
+        <div class="detail-card">
+          <div class="detail-card-title">⚙️ QUY TRÌNH TỪNG BƯỚC CHI TIẾT TẠI TRẠM NÀY</div>
+          <div class="detail-card-body">
+            <ol class="workflow-list" id="modal-workflow"></ol>
+          </div>
+        </div>
+        <div class="detail-grid">
+          <div class="detail-card">
+            <div class="detail-card-title">📥 ĐẦU VÀO (INPUT)</div>
+            <div class="detail-card-body" id="modal-input">...</div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">📤 ĐẦU RA (OUTPUT)</div>
+            <div class="detail-card-body" id="modal-output">...</div>
+          </div>
+        </div>
+        <div class="detail-card">
+          <div class="detail-card-title">💻 CÂU LỆNH BASH / TERMINAL THỰC TẾ</div>
+          <pre class="code-box" id="modal-commands"></pre>
+        </div>
+        <div class="detail-card" style="border-color: rgba(239, 68, 68, 0.4);">
+          <div class="detail-card-title" style="color: #f87171;">⚠️ KỊCH BẢN NẾU GẶP SỰ CỐ & CÁCH KHẮC PHỤC</div>
+          <div class="detail-card-body" id="modal-failure" style="color: #fca5a5;">...</div>
+        </div>
+        <div class="detail-card" style="border-color: rgba(56, 189, 248, 0.4);">
+          <div class="detail-card-title">📄 ĐOẠN MÃ KHAI BÁO TRONG JENKINSFILE</div>
+          <pre class="code-box" id="modal-jenkins"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Three.js and OrbitControls Libraries -->
-  <script src="js/three.min.js?v=2.4"></script>
-  <script src="js/OrbitControls.js?v=2.4"></script>
+  <script src="js/three.min.js?v=2.5"></script>
+  <script src="js/OrbitControls.js?v=2.5"></script>
   <!-- Main 3D Simulation Logic with cache buster -->
-  <script src="js/main.js?v=2.4"></script>
+  <script src="js/main.js?v=2.5"></script>
 </body>
 </html>
